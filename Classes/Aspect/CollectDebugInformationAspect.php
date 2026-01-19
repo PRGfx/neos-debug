@@ -17,6 +17,7 @@ namespace Flowpack\Neos\Debug\Aspect;
 use Doctrine\ORM\EntityManagerInterface;
 use Flowpack\Neos\Debug\DataCollector\DataCollectorInterface;
 use Flowpack\Neos\Debug\DataCollector\MessagesCollector;
+use Flowpack\Neos\Debug\DataCollector\WithUiDefinitionInterface;
 use Flowpack\Neos\Debug\Domain\Model\Dto\ResourceStreamRequest;
 use Flowpack\Neos\Debug\Logging\DebugStack;
 use Flowpack\Neos\Debug\Service\DebugService;
@@ -122,7 +123,12 @@ class CollectDebugInformationAspect
         $groupedQueries = $this->groupQueries($this->sqlLoggingStack->queries);
         $additionalMetrics = [];
         foreach ($this->getDataCollectors() as $dataCollector) {
-            $additionalMetrics[$dataCollector->getName()] = $dataCollector->collect();
+            $additionalMetrics[$dataCollector->getName()] = [
+                'data' => $dataCollector->collect(),
+            ];
+            if ($dataCollector instanceof WithUiDefinitionInterface) {
+                $additionalMetrics[$dataCollector->getName()]['ui'] = $dataCollector->getUiDefinition();
+            }
         }
 
         // TODO: Introduce DTOs for the data

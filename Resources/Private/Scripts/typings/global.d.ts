@@ -41,7 +41,7 @@ type QueryGroup = {
     };
     executionTimeSum: number;
     count: number;
-}
+};
 
 type SlowQuery = {
     executionMS: number;
@@ -51,7 +51,24 @@ type SlowQuery = {
     sql: SQLQueryString;
     table: SQLTableName;
     types: number[];
-}
+};
+
+type MetricRenderingDefinition<T extends Record<string, unknown> = any> = {
+    title: string;
+    omitCount?: boolean;
+    description?: string;
+    columns: {
+        title: string;
+        value: keyof T;
+        formatValue?: boolean;
+    }[];
+    renderEmpty?: boolean;
+};
+
+type Metrics<T> = {
+    data: T[];
+    ui: MetricRenderingDefinition<T>;
+};
 
 type DebugInfos = {
     renderTime: number;
@@ -79,21 +96,19 @@ type DebugInfos = {
     cCacheUncached: number;
     // TODO: Define type for collected data
     additionalMetrics: {
-        messages: {
+        messages: Metrics<{
             timestamp: number;
             message: string;
             title: string;
-        }[];
-        cacheAccess: {
-            [key: string]: {
-                cacheIdentifier: string;
-                cacheType: string;
-                hits: number;
-                misses: number;
-                updates: number;
-            };
-        };
-        [key: string]: object;
+        }>;
+        cacheAccess: Metrics<{
+            cacheIdentifier: string;
+            cacheType: string;
+            hits: number;
+            misses: number;
+            updates: number;
+        }>;
+        [key: string]: Metrics<Record<string, unknown>>;
     };
 };
 

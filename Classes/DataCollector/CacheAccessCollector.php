@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Flowpack\Neos\Debug\DataCollector;
 
 use Flowpack\Neos\Debug\Domain\Model\Dto\CacheMonitorMetrics;
+use Flowpack\Neos\Debug\Domain\Model\Dto\UiDefinition\MetricColumnDefinition;
+use Flowpack\Neos\Debug\Domain\Model\Dto\UiDefinition\MetricTableDefinition;
 use Neos\Flow\Annotations as Flow;
 
 #[Flow\Scope("singleton")]
-class CacheAccessCollector extends AbstractDataCollector
+class CacheAccessCollector extends AbstractDataCollector implements WithUiDefinitionInterface
 {
     /**
      * @var CacheMonitorMetrics[]
@@ -42,6 +44,22 @@ class CacheAccessCollector extends AbstractDataCollector
      */
     public function collect(): array
     {
+        ksort(self::$metricsByCache);
         return self::$metricsByCache;
+    }
+
+    public function getUiDefinition(): MetricTableDefinition
+    {
+        return (new MetricTableDefinition(
+            'Cache access',
+            null,
+            [
+                new MetricColumnDefinition('Cache identifier', 'cacheIdentifier'),
+                new MetricColumnDefinition('Backend type', 'cacheType'),
+                new MetricColumnDefinition('Hits', 'hits'),
+                new MetricColumnDefinition('Misses', 'misses'),
+                new MetricColumnDefinition('Sets', 'updates'),
+            ]
+        ))->omitCount();
     }
 }
