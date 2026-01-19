@@ -9,6 +9,12 @@ use Neos\Flow\Annotations as Flow;
 
 class ContentContextMetricsCollectorNeos9 extends AbstractDataCollector implements ContentContextMetricsCollectorInterface
 {
+    public static function isAvailable(): bool
+    {
+        // TODO adjust once implementation and requirements for Neos 9 are known
+        return false;
+    }
+
     public function getName(): string
     {
         return 'contentContextMetrics';

@@ -8,9 +8,13 @@ use Flowpack\Neos\Debug\DataFormatter\DataFormatterInterface;
 
 abstract class AbstractDataCollector implements DataCollectorInterface
 {
-
     public function __construct(
         protected ?DataFormatterInterface $dataFormatter = null,
     ) {
+    }
+
+    public static function isAvailable(): bool
+    {
+        return true;
     }
 }

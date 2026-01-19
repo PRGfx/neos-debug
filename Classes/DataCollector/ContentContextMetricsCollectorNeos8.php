@@ -19,6 +19,11 @@ class ContentContextMetricsCollectorNeos8 extends AbstractDataCollector implemen
         parent::__construct($dataFormatter);
     }
 
+    public static function isAvailable(): bool
+    {
+        return interface_exists(ContextFactoryInterface::class);
+    }
+
     public function getName(): string
     {
         return 'contentContextMetrics';

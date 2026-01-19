@@ -15,8 +15,7 @@ namespace Flowpack\Neos\Debug\Aspect;
  */
 
 use Doctrine\ORM\EntityManagerInterface;
-use Flowpack\Neos\Debug\DataCollector\CacheAccessCollector;
-use Flowpack\Neos\Debug\DataCollector\ContentContextMetricsCollectorInterface;
+use Flowpack\Neos\Debug\DataCollector\DataCollectorInterface;
 use Flowpack\Neos\Debug\DataCollector\MessagesCollector;
 use Flowpack\Neos\Debug\Domain\Model\Dto\ResourceStreamRequest;
 use Flowpack\Neos\Debug\Logging\DebugStack;
@@ -25,6 +24,8 @@ use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Utils;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Aop\JoinPointInterface;
+use Neos\Flow\ObjectManagement\ObjectManagerInterface;
+use Neos\Flow\Reflection\ReflectionService;
 use Neos\Flow\ResourceManagement\PersistentResource;
 use Neos\Media\Domain\Model\AssetInterface;
 use Neos\Media\Domain\Model\Thumbnail;
@@ -64,10 +65,7 @@ class CollectDebugInformationAspect
     protected MessagesCollector $messagesCollector;
 
     #[Flow\Inject]
-    protected CacheAccessCollector $cacheAccessCollector;
-
-    #[Flow\Inject()]
-    protected ContentContextMetricsCollectorInterface $contentContextMetricsCollector;
+    protected ObjectManagerInterface $objectManager;
 
     #[Flow\Pointcut("setting(Flowpack.Neos.Debug.enabled)")]
     public function debuggingActive(): void
@@ -122,6 +120,10 @@ class CollectDebugInformationAspect
         }
 
         $groupedQueries = $this->groupQueries($this->sqlLoggingStack->queries);
+        $additionalMetrics = [];
+        foreach ($this->getDataCollectors() as $dataCollector) {
+            $additionalMetrics[$dataCollector->getName()] = $dataCollector->collect();
+        }
 
         // TODO: Introduce DTOs for the data
         $data = [
@@ -141,12 +143,7 @@ class CollectDebugInformationAspect
             // Init as 0 as the actual number has to be resolved from the individual cache entries
             'resourceStreamRequests' => $this->resourceStreamRequests,
             'thumbnails' => $this->thumbnails,
-            'additionalMetrics' => [
-                // TODO: Iterate over all existing collectors
-                $this->messagesCollector->getName() => $this->messagesCollector->collect(),
-                $this->cacheAccessCollector->getName() => $this->cacheAccessCollector->collect(),
-                $this->contentContextMetricsCollector->getName() => $this->contentContextMetricsCollector->collect(),
-            ]
+            'additionalMetrics' => $additionalMetrics,
         ];
         $output = (string)$output;
         $debugOutput = '<!--__NEOS_DEBUG__ ' . json_encode($data) . '-->';
@@ -275,5 +272,29 @@ class CollectDebugInformationAspect
 
             return $carry;
         }, []);
+    }
+
+    /**
+     * @return class-string<DataCollectorInterface>[]
+     */
+    #[Flow\CompileStatic]
+    protected function getDataCollectorsClassNames(ObjectManagerInterface $objectManager): array
+    {
+        $reflectionService = $objectManager->get(ReflectionService::class);
+        try {
+            $classNames = $reflectionService->getAllImplementationClassNamesForInterface(DataCollectorInterface::class);
+        } catch (\Exception) {
+            return [];
+        }
+        return array_filter($classNames, static fn ($className) => $className::isAvailable());
+    }
+
+    /**
+     * @return DataCollectorInterface[]
+     */
+    protected function getDataCollectors(): array
+    {
+        $classNames = $this->getDataCollectorsClassNames($this->objectManager);
+        return array_map(fn ($className) => $this->objectManager->get($className), $classNames);
     }
 }
